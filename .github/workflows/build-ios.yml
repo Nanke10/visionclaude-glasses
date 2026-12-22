@@ -12,7 +12,7 @@ on:
       bundle_id:
         description: "Bundle ID (unique to you, e.g. com.yourname.visionclaude). Use the SAME one in Sideloadly."
         required: true
-        default: "com.cireratheo.visionclaude"
+        default: "com.nanke10.visionclaude"
       team_id:
         description: "Optional: your Apple Team ID (10 characters). Leave blank unless glasses registration fails."
         required: false
@@ -41,7 +41,7 @@ jobs:
 
       - name: Write build settings
         env:
-          BUNDLE_ID: ${{ github.event.inputs.bundle_id || 'com.cireratheo.visionclaude' }}
+          BUNDLE_ID: ${{ github.event.inputs.bundle_id || 'com.nanke10.visionclaude' }}
           TEAM_ID: ${{ github.event.inputs.team_id || '' }}
         run: |
           if ! [[ "$BUNDLE_ID" =~ ^[A-Za-z0-9.-]+$ ]]; then echo "Bad bundle ID: $BUNDLE_ID"; exit 1; fi

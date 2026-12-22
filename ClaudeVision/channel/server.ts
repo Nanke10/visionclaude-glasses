@@ -215,6 +215,7 @@ const mcp = new Server(
       '',
       'Reply ONLY through the reply tool — your transcript output never reaches the iOS app.',
       'Keep replies concise (1-3 sentences) for voice responses unless asked for detail.',
+      'Always reply in French: the iOS app reads replies aloud with a French voice.',
       `The iOS app connects via WebSocket at ws://localhost:${PORT}/ws.`,
     ].join('\n'),
   },
