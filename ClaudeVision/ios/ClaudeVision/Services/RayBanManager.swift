@@ -32,6 +32,7 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
     private let streamTokens = ListenerTokenBag()
     private var deviceMonitorTask: Task<Void, Never>?
     private var registrationTask: Task<Void, Never>?
+    private var diagnosticTask: Task<Void, Never>?
     /// start() was asked for before registration finished; resume once registered.
     private var startAfterRegistration = false
 
@@ -97,7 +98,7 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
 
         do {
             print("[RayBan] Starting registration with Meta AI...")
-            connectionStatus = .connecting
+            connectionStatus = .error("En attente de ton accord dans l'app Meta AI.")
             try await Wearables.shared.startRegistration()
         } catch {
             print("[RayBan] Registration error: \(error)")
@@ -127,6 +128,17 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
         let selector = AutoDeviceSelector(wearables: wearables)
         deviceSelector = selector
 
+        // Au lieu d'un "Connecting..." sans fin, dire ce que le kit Meta voit.
+        diagnosticTask?.cancel()
+        diagnosticTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                guard !Task.isCancelled, let self, self.deviceSelector === selector else { return }
+                if self.isRunning || self.hasActiveDevice { continue }
+                self.connectionStatus = .error(self.diagnosticText())
+            }
+        }
+
         // Create the session only once the selector has an active device;
         // creating it earlier fails with noEligibleDevice.
         deviceMonitorTask = Task { @MainActor in
@@ -143,6 +155,18 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
                 }
             }
         }
+    }
+
+    private func diagnosticText() -> String {
+        let ids = Wearables.shared.devices
+        if ids.isEmpty {
+            return "App approuvée, mais Meta ne transmet aucune paire de lunettes."
+        }
+        let lines = ids.map { (id: DeviceIdentifier) -> String in
+            guard let d = Wearables.shared.deviceForIdentifier(id) else { return "Lunettes sans détails" }
+            return "\(d.nameOrId()) : liaison \(d.linkState), compatibilité \(d.compatibility()), port \(d.donState), branches \(d.hingeState)"
+        }
+        return lines.joined(separator: " | ")
     }
 
     private var sessionAttempts = 0
@@ -336,6 +360,8 @@ class RayBanManager: NSObject, ObservableObject, FrameSource {
         session?.stop()
         deviceMonitorTask?.cancel()
         deviceMonitorTask = nil
+        diagnosticTask?.cancel()
+        diagnosticTask = nil
         deviceSelector = nil
         isRunning = false
         connectionStatus = .disconnected
